@@ -74,6 +74,26 @@ before presenting it, so nothing is left out.
 6. Re-list and confirm the IDs are gone and the book count dropped by the
    expected amount.
 
-### 5. Wrap up
+### 5. The other direction: remove from the device what Calibre no longer has
+
+Books leave the Calibre library too: `bin/miniflux-digest` trashes digests
+after `MINIFLUX_KEEP_DAYS`, and the user removes books by hand. Whenever the
+device answers (`http://crosspoint.local/` or its IP, step 1), offer to
+remove those books from the device as well:
+
+1. List the Calibre library (step 4.2) and every EPUB on the device (step 2).
+   Calibre-synced books live under a `calibre/content/` folder; digests,
+   whose author is `calibre`, end up in a `calibre/` folder inside it.
+2. Match device files to Calibre titles the same loose way as step 4.3. A
+   device EPUB under the Calibre-synced folder with no matching Calibre book
+   is a candidate. Leave files outside that folder alone; the user copied
+   those over another way.
+3. A book in Calibre's trash counts as removed, but say so: it can still be
+   restored and sent again.
+4. Show the candidates with path and size, say what stays, and ask for
+   approval as in the ground rules. Then delete as in step 3, including
+   folders left empty, but keep the Calibre-synced folder itself.
+
+### 6. Wrap up
 
 Remind the user to leave File Transfer on the device so the web server stops.
