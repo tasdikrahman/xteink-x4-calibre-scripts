@@ -42,10 +42,21 @@ TAIL_CUTS = [
     r'<aside\b',
 ]
 HEAD_JUNK = [
-    r'<p><strong>Listen to this <strong>post</strong>:</strong></p>',
+    r'<p><strong>Listen to this (?:<strong>)?post(?:</strong>)?:</strong></p>',
+    r'<p>As a reminder, all Stratechery content, including interviews, is available as a podcast;.*?</p>',
     r'<p><audio\b[^>]*></audio></p>',
     r'<a [^>]*>Log in to listen</a>',
 ]
+
+
+# "This Week in Stratechery" (titled e.g. "2026.49: ...") recaps the week's
+# posts, which are in the same digest already.
+WEEKLY_TITLE = r'\d{4}\.\d+: '
+
+
+def is_weekly_recap(e):
+    return (e['url'].startswith('https://stratechery.com/')
+            and re.match(WEEKLY_TITLE, e['title']) is not None)
 
 
 def text_len(html):
@@ -95,7 +106,7 @@ entries = [e for e in entries if cutoff is None or e['id'] <= cutoff][:max_entri
 if entries:
     with open(os.path.join(out_dir, 'last-entry-id'), 'w') as f:
         f.write(str(entries[-1]['id']))
-entries = [e for e in entries if not is_teaser(e['content'])]
+entries = [e for e in entries if not is_teaser(e['content']) and not is_weekly_recap(e)]
 for e in entries:
     e['content'] = clean(e['content'])
 entries = [e for e in entries if text_len(e['content']) >= min_chars]
