@@ -30,12 +30,11 @@ and, optionally, the matching books from the Calibre library.
 
 ### 2. List what is on the device
 
-The web UI's own JSON API, no browser needed:
+Use `bin/crosspoint tree <path>` (set `CROSSPOINT_HOST` to the IP). It wraps
+the web UI's own JSON API, no browser needed:
 
 - `GET /api/files?path=<url-encoded path>` returns
   `[{"name", "size", "isDirectory", "isEpub"}, ...]` for one folder.
-- Walk folders recursively from `/` with a small Python script (stdlib
-  `urllib` only; run it with `python3 -I` from the scratchpad, not the repo).
 - Hidden folders such as `.crosspoint` (settings, reading cache) are not
   listed. Leave them alone unless the user asks; removing them resets the
   reader.
@@ -45,6 +44,9 @@ empty folders separately. Double-check the table against the raw listing
 before presenting it, so nothing is left out.
 
 ### 3. Delete on the device
+
+`bin/crosspoint rm [-r] <path>...` does all of the below and prompts before
+deleting; pipe `y` into it only after the user approved that exact list.
 
 - `POST /delete`, `Content-Type: application/x-www-form-urlencoded`,
   body `paths=<url-encoded JSON array of absolute paths>`. Returns `200` and

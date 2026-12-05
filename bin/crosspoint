@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""List and delete files on a CrossPoint e-reader over Wi-Fi.
+
+Talks to the web server CrossPoint runs while File Transfer is open, through
+the same API its File Manager page uses. Hidden files (.crosspoint) are not
+listed by the device.
+
+Usage:
+  crosspoint ls [PATH]          list one folder (default /)
+  crosspoint tree [PATH]        list a folder and everything below it
+  crosspoint rm [-r] PATH...    delete files, or with -r folders and their
+                                contents; lists everything first and asks
+
+Set CROSSPOINT_HOST to the device's IP address if crosspoint.local is slow
+to resolve (default: crosspoint.local).
+"""
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+HOST = os.environ.get('CROSSPOINT_HOST', 'crosspoint.local')
+BASE = f'http://{HOST}'
+
+
+def ls(path):
+    url = f'{BASE}/api/files?path=' + urllib.parse.quote(path, safe='')
+    with urllib.request.urlopen(url, timeout=15) as r:
+        return json.load(r)
+
+
+def join(folder, name):
+    return folder.rstrip('/') + '/' + name
+
+
+def walk(path):
+    """Yield (path, size, is_dir) for everything below path, children first."""
+    for e in ls(path):
+        p = join(path, e['name'])
+        if e['isDirectory']:
+            yield from walk(p)
+            yield p, 0, True
+        else:
+            yield p, e['size'], False
+
+
+def find(path):
+    """The listing entry for path, or None if it does not exist."""
+    folder, name = path.rstrip('/').rsplit('/', 1)
+    return next((e for e in ls(folder or '/') if e['name'] == name), None)
+
+
+def delete(paths):
+    body = ('paths=' + urllib.parse.quote(json.dumps(paths))).encode()
+    req = urllib.request.Request(f'{BASE}/delete', data=body, method='POST', headers={
+        'Content-Type': 'application/x-www-form-urlencoded'})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read().decode(errors='replace')
+
+
+def human(n):
+    for unit in ('B', 'KB', 'MB', 'GB'):
+        if n < 1024 or unit == 'GB':
+            return f'{n:.0f} {unit}' if unit == 'B' else f'{n:.1f} {unit}'
+        n /= 1024
+
+
+def cmd_ls(path='/'):
+    for e in ls(path):
+        print(f"{e['name']}/" if e['isDirectory'] else f"{e['name']}  ({human(e['size'])})")
+
+
+def cmd_tree(path='/'):
+    def show(p, depth):
+        for e in ls(p):
+            if e['isDirectory']:
+                print('  ' * depth + e['name'] + '/')
+                show(join(p, e['name']), depth + 1)
+            else:
+                print('  ' * depth + f"{e['name']}  ({human(e['size'])})")
+    show(path, 0)
+
+
+def cmd_rm(*args):
+    recursive = '-r' in args
+    targets = [a if a.startswith('/') else '/' + a for a in args if a != '-r']
+    if not targets:
+        sys.exit('crosspoint rm: no paths given')
+    files, folders = [], []
+    for t in targets:
+        e = find(t)
+        if e is None:
+            sys.exit(f'Not on the device: {t}')
+        if e['isDirectory']:
+            if not recursive and ls(t):
+                sys.exit(f'{t} is a folder that is not empty; use rm -r')
+            for p, size, is_dir in (walk(t) if recursive else []):
+                (folders if is_dir else files).append((p, size))
+            folders.append((t, 0))
+        else:
+            files.append((t, e['size']))
+
+    print(f'To delete from {HOST}:')
+    for p, size in files:
+        print(f'  {p}  ({human(size)})')
+    for p, _ in folders:
+        print(f'  {p}/')
+    total = sum(s for _, s in files)
+    print(f'{len(files)} files ({human(total)}), {len(folders)} folders. This cannot be undone.')
+    if input('Delete? [y/N] ').strip().lower() not in ('y', 'yes'):
+        sys.exit('Nothing deleted.')
+
+    # Folders must be empty first: files, then folders deepest first.
+    if files:
+        print(delete([p for p, _ in files]))
+    if folders:
+        print(delete([p for p, _ in sorted(folders, key=lambda f: -f[0].count('/'))]))
+    left = [p for p, _ in files + folders if find(p) is not None]
+    if left:
+        sys.exit('Still on the device: ' + ', '.join(left))
+
+
+def main():
+    cmds = {'ls': cmd_ls, 'tree': cmd_tree, 'rm': cmd_rm}
+    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
+        sys.exit(__doc__)
+    cmds[sys.argv[1]](*sys.argv[2:])
+
+
+if __name__ == '__main__':
+    main()

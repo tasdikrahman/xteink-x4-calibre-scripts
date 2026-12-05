@@ -160,6 +160,19 @@ the EPUB over with whatever transfer method your firmware supports, or point an
 OPDS-capable firmware at the Calibre content server's catalog,
 `http://<machine-lan-ip>:<port>/opds`.
 
+## Removing books from the e-reader
+
+With File Transfer open on a CrossPoint reader, `bin/crosspoint` talks to its
+web server. `rm` lists everything it is about to delete and asks first;
+deletions on the device cannot be undone.
+
+```bash
+export CROSSPOINT_HOST=<device-ip>         # if crosspoint.local is slow to resolve
+crosspoint tree /                          # everything on the card (hidden files excepted)
+crosspoint rm "/path/to/book.epub"         # delete files
+crosspoint rm -r /path/to/folder           # delete a folder and its contents
+```
+
 ## Usage
 
 ```bash
@@ -178,6 +191,7 @@ behaves like a first run.
 | Path | Purpose |
 |---|---|
 | `bin/miniflux-digest` | Entry point: schedule check, cleanup, fetch, build, add to Calibre |
+| `bin/crosspoint` | Lists and deletes files on a CrossPoint e-reader over Wi-Fi (`ls`, `tree`, `rm`) |
 | `lib/fetch_entries.py` | Pulls new entries for a profile's feeds from the Miniflux API |
 | `recipes/miniflux.recipe` | Calibre recipe (Python) that turns those entries into an EPUB |
 | `systemd/miniflux-digest@.{service,timer}` | Hourly systemd user timer, one instance per profile |

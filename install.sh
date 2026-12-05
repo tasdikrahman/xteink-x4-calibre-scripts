@@ -11,6 +11,7 @@ link() {
 }
 
 link bin/miniflux-digest                "$HOME/.local/bin/miniflux-digest"
+link bin/crosspoint                     "$HOME/.local/bin/crosspoint"
 link systemd/miniflux-digest@.service   "$HOME/.config/systemd/user/miniflux-digest@.service"
 link systemd/miniflux-digest@.timer     "$HOME/.config/systemd/user/miniflux-digest@.timer"
 
