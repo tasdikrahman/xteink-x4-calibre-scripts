@@ -96,6 +96,17 @@ remove those books from the device as well:
    approval as in the ground rules. Then delete as in step 3, including
    folders left empty, but keep the Calibre-synced folder itself.
 
-### 6. Wrap up
+### 6. Send books without the Calibre GUI
+
+The Calibre device plugin only runs inside the GUI and aborts a whole send
+when one file already exists on the device. To send from the command line,
+upload the EPUBs straight from the library folder:
+`bin/crosspoint put <device folder> <library>/<author>/<book (id)>/*.epub`.
+It skips names already on the device and checks each upload's size. Use the
+folder the plugin uses for that author, so later GUI syncs find the same
+names. Uploading changes nothing on the device that was there, so it needs
+no approval.
+
+### 7. Wrap up
 
 Remind the user to leave File Transfer on the device so the web server stops.
