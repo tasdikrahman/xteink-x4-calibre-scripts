@@ -27,6 +27,46 @@ min_chars = int(os.environ.get('MINIFLUX_MIN_CHARS', '0'))
 # backlog gets fresh entry IDs, so without this it would all land in the next
 # digest. They still count as sent.
 max_age_days = int(os.environ.get('MINIFLUX_MAX_AGE_DAYS', '14'))
+
+# Boilerplate Stratechery's feed wraps around posts: paywall pitch after the
+# teaser, "Presented by" sponsor, share links, sidebar, audio player. Each
+# TAIL_CUTS match drops everything from there onward; no-ops for other feeds.
+PAYWALL = r'(?:<hr\s*/?>\s*)?(?:<h1>.{0,3000}?</h1>)?<p><strong>Subscribe to Stratechery Plus for full access'
+# A paywalled post with less text than this left is only a teaser: skip it,
+# or the digest fills up with one-line sections. It still counts as sent.
+TEASER_CHARS = 500
+TAIL_CUTS = [
+    PAYWALL,
+    r'<hr\s*/?>\s*<p>Presented by</p>',
+    r'<h3>Share</h3>',
+    r'<aside\b',
+]
+HEAD_JUNK = [
+    r'<p><strong>Listen to this <strong>post</strong>:</strong></p>',
+    r'<p><audio\b[^>]*></audio></p>',
+    r'<a [^>]*>Log in to listen</a>',
+]
+
+
+def text_len(html):
+    return len(re.sub(r'<[^>]+>', '', html).strip())
+
+
+def is_teaser(html):
+    m = re.search(PAYWALL, html, re.S)
+    return bool(m) and text_len(clean(html)) < TEASER_CHARS
+
+
+def clean(html):
+    for pat in TAIL_CUTS:
+        m = re.search(pat, html, re.S)
+        if m:
+            html = html[:m.start()]
+    for pat in HEAD_JUNK:
+        html = re.sub(pat, '', html)
+    return html
+
+
 token = open(os.path.expanduser('~/.config/miniflux-token')).read().strip()
 state_file, out_dir = sys.argv[1:]
 
@@ -55,7 +95,10 @@ entries = [e for e in entries if cutoff is None or e['id'] <= cutoff][:max_entri
 if entries:
     with open(os.path.join(out_dir, 'last-entry-id'), 'w') as f:
         f.write(str(entries[-1]['id']))
-entries = [e for e in entries if len(re.sub(r'<[^>]+>', '', e['content']).strip()) >= min_chars]
+entries = [e for e in entries if not is_teaser(e['content'])]
+for e in entries:
+    e['content'] = clean(e['content'])
+entries = [e for e in entries if text_len(e['content']) >= min_chars]
 oldest = datetime.now(timezone.utc) - timedelta(days=max_age_days)
 entries = [e for e in entries if datetime.fromisoformat(e['published_at']) >= oldest]
 
