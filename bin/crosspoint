@@ -12,6 +12,11 @@ Usage:
                                 contents; lists everything first and asks
   crosspoint put FOLDER FILE... upload local files into FOLDER; the device
                                 refuses names that already exist
+  crosspoint settings save [KEY...]
+                                write the device's values for the keys in
+                                crosspoint-settings.json (plus any KEYs given)
+                                into that file
+  crosspoint settings apply     set the device to the values in that file
 
 Set CROSSPOINT_HOST to the device's IP address if crosspoint.local is slow
 to resolve (default: crosspoint.local).
@@ -26,6 +31,10 @@ import urllib.request
 
 HOST = os.environ.get('CROSSPOINT_HOST', 'crosspoint.local')
 BASE = f'http://{HOST}'
+SETTINGS_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..',
+                             'crosspoint-settings.json')
+# Text settings hold logins, server URLs and headers: never saved to the repo.
+PRIVATE_TYPES = ('string', 'password')
 
 
 def ls(path):
@@ -162,8 +171,84 @@ def cmd_put(folder=None, *files):
     sys.exit(1 if failed else 0)
 
 
+def get_settings():
+    with urllib.request.urlopen(f'{BASE}/api/settings', timeout=30) as r:
+        return {x['key']: x for x in json.load(r)}
+
+
+def readable(setting):
+    """Enum indexes become their option name, toggles become true/false."""
+    v = setting['value']
+    if setting['type'] == 'enum':
+        return setting['options'][v]
+    if setting['type'] == 'toggle':
+        return bool(v)
+    return v
+
+
+def raw(setting, value):
+    if setting['type'] == 'enum':
+        if value not in setting['options']:
+            sys.exit(f"{setting['key']}: {value!r} is not one of {setting['options']}")
+        return setting['options'].index(value)
+    if setting['type'] == 'toggle':
+        return int(bool(value))
+    return value
+
+
+def load_file():
+    try:
+        return json.load(open(SETTINGS_FILE))
+    except FileNotFoundError:
+        return {}
+
+
+def cmd_settings(action=None, *keys):
+    device = get_settings()
+    saved = load_file()
+    if action == 'save':
+        wanted = list(saved) + [k for k in keys if k not in saved]
+        out = {}
+        for k in wanted:
+            if k not in device:
+                sys.exit(f'No such setting on the device: {k}')
+            if device[k]['type'] in PRIVATE_TYPES or k.startswith('ko'):
+                sys.exit(f'{k} may hold private data; not saving it')
+            out[k] = readable(device[k])
+            if saved.get(k) != out[k]:
+                print(f'{k}: {saved.get(k)!r} -> {out[k]!r}')
+        with open(SETTINGS_FILE, 'w') as f:
+            json.dump(out, f, indent=2, ensure_ascii=False)
+            f.write('\n')
+        print(f'Saved {len(out)} settings to {os.path.normpath(SETTINGS_FILE)}')
+    elif action == 'apply':
+        changes = {}
+        for k, v in saved.items():
+            if k not in device:
+                print(f'skip, not on this firmware: {k}')
+                continue
+            if readable(device[k]) != v:
+                print(f'{k}: {readable(device[k])!r} -> {v!r}')
+                changes[k] = raw(device[k], v)
+        if not changes:
+            print('Device already matches.')
+            return
+        req = urllib.request.Request(f'{BASE}/api/settings', method='POST',
+                                     data=json.dumps(changes).encode(),
+                                     headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            print(r.read().decode(errors='replace'))
+        device = get_settings()
+        wrong = [k for k in changes if readable(device[k]) != saved[k]]
+        if wrong:
+            sys.exit('Not applied: ' + ', '.join(wrong))
+    else:
+        sys.exit('crosspoint settings: save [KEY...] | apply')
+
+
 def main():
-    cmds = {'ls': cmd_ls, 'tree': cmd_tree, 'rm': cmd_rm, 'put': cmd_put}
+    cmds = {'ls': cmd_ls, 'tree': cmd_tree, 'rm': cmd_rm, 'put': cmd_put,
+            'settings': cmd_settings}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     cmds[sys.argv[1]](*sys.argv[2:])

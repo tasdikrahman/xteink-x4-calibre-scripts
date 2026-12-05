@@ -177,6 +177,21 @@ crosspoint put /folder ~/"Calibre Library"/calibre/*digest*/*.epub   # upload, n
 `put` skips names the device already has. Calibre does not know about books
 sent this way.
 
+### Device settings
+
+`crosspoint-settings.json` keeps the reader settings chosen on purpose, so they
+can be restored after the SD card is wiped or `.crosspoint` is deleted. Values
+are the names shown in the device's settings, not indexes.
+
+```bash
+crosspoint settings apply                  # set the device to the saved values
+crosspoint settings save                   # save the device's current values for those keys
+crosspoint settings save hyphenationEnabled   # also start keeping another setting
+```
+
+Key names come from `http://<device>/api/settings`. Text settings (sync
+logins, server URLs, headers) are never saved.
+
 ## Usage
 
 ```bash
@@ -199,5 +214,6 @@ behaves like a first run.
 | `lib/fetch_entries.py` | Pulls new entries for a profile's feeds from the Miniflux API |
 | `recipes/miniflux.recipe` | Calibre recipe (Python) that turns those entries into an EPUB |
 | `systemd/miniflux-digest@.{service,timer}` | Hourly systemd user timer, one instance per profile |
+| `crosspoint-settings.json` | Reader settings to restore with `crosspoint settings apply` |
 | `install.sh` | Symlinks the above into place |
 | `config.example`, `profile.conf.example` | Templates for the shared and per-profile config |

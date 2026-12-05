@@ -107,6 +107,14 @@ folder the plugin uses for that author, so later GUI syncs find the same
 names. Uploading changes nothing on the device that was there, so it needs
 no approval.
 
-### 7. Wrap up
+### 7. Device settings
+
+When the user changes a reader setting on purpose (on the device, its web
+page, or `POST /api/settings` with `{"<key>": <index or 0/1>}`), run
+`crosspoint settings save <key>` so `crosspoint-settings.json` remembers it. After a wipe or a firmware
+update, `crosspoint settings apply` restores them. Never save text settings
+(logins, URLs, headers); the tool refuses them.
+
+### 8. Wrap up
 
 Remind the user to leave File Transfer on the device so the web server stops.

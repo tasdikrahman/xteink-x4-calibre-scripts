@@ -1,0 +1,8 @@
+{
+  "imageRendering": "Black & White",
+  "sleepScreen": "Cover",
+  "fontSize": "18 pt",
+  "paragraphAlignment": "Justify",
+  "extraParagraphSpacing": true,
+  "moveFinishedToReadFolder": true
+}
