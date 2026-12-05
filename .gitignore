@@ -3,3 +3,6 @@ config
 miniflux-token
 *.epub
 __pycache__/
+
+# Playwright MCP snapshots (contain device listings)
+.playwright-mcp/
